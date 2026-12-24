@@ -1,4 +1,5 @@
 import { processCoverageAlerts } from "@/lib/coverage-alerts";
+import { checkPushReceipts } from "@/lib/push-notifications";
 import { NextResponse } from "next/server";
 
 export const maxDuration = 60;
@@ -14,6 +15,9 @@ export async function GET(request: Request) {
 
   try {
     const processed = await processCoverageAlerts(100);
+    await checkPushReceipts().catch((error) =>
+      console.error("Push receipt check failed:", error)
+    );
     return NextResponse.json({ ok: true, processed });
   } catch (error) {
     console.error("Coverage alert cron failed:", error);

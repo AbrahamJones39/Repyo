@@ -257,6 +257,7 @@ model User {
   favoriteReps     FavoriteRep[]    @relation("ProviderFavorites")
   favoritedBy      FavoriteRep[]    @relation("RepFavorites")
   notifications    Notification[]
+  pushDevices      PushDevice[]
   routingEvents    RequestRoutingEvent[] @relation("RoutingActor")
   phiAccessLogs    PhiAccessLog[]
   permissionChangesTarget PermissionChangeLog[] @relation("PermissionTarget")
@@ -926,6 +927,24 @@ model Notification {
 
   @@index([userId, read])
   @@index([requestId])
+}
+
+/// A phone signed in to the rep app that receives push alerts.
+model PushDevice {
+  id           String    @id @default(uuid())
+  userId       String
+  token        String    @unique
+  platform     String
+  /// Latest Expo push ticket still waiting for its delivery receipt.
+  lastTicketId String?
+  lastTicketAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([lastTicketAt])
 }
 
 /// One row per coverage state change. Operational ids only — never PHI.

@@ -7,6 +7,7 @@ import type {
 import { db } from "@/lib/db";
 import { GENERIC_NOTIFICATION, logRoutingEvent } from "@/lib/security/audit";
 import { realtimeBus } from "@/lib/routing-engine";
+import { sendPushToUser } from "@/lib/push-notifications";
 
 export const DEFAULT_ALERT_TIMING = {
   firstReminderMin: 2,
@@ -201,6 +202,13 @@ async function pushAlert(params: {
     sound: true,
     haptic: true,
     priority: "HIGH",
+  });
+
+  await sendPushToUser({
+    userId: params.userId,
+    requestId: params.requestId,
+    title: params.title,
+    body: params.body,
   });
 
   return notification;

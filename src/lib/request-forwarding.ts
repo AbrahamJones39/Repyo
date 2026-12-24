@@ -5,6 +5,7 @@ import {
   safeStatusNote,
 } from "@/lib/security/audit";
 import { applyTeamDefaultsOnAssignment } from "@/lib/teams/calendar-visibility";
+import { sendPushToUser } from "@/lib/push-notifications";
 import { getRepTeamIds } from "@/lib/teams/authorization";
 import { findEligibleReps, realtimeBus, type RoutingCriteria } from "@/lib/routing-engine";
 import { REP_STATUS_LABELS } from "@/lib/utils";
@@ -638,6 +639,14 @@ export async function forwardRequest(params: {
     realtimeBus.emit(`user:${params.forwardedToId}`, {
       type: "REQUEST_ASSIGNED",
       requestId: params.requestId,
+    });
+    // startCoverageAlert skips requests forwarded to a rep (their alert is
+    // already active), so the push is sent here.
+    await sendPushToUser({
+      userId: params.forwardedToId,
+      requestId: params.requestId,
+      title: GENERIC_NOTIFICATION.assigned.title,
+      body: GENERIC_NOTIFICATION.assigned.body,
     });
   } else {
     realtimeBus.emit(`user:${params.forwardedToId}`, {
