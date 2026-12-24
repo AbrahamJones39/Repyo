@@ -573,6 +573,16 @@ export async function forwardRequest(params: {
           acknowledgedAt: null,
           acknowledgedById: null,
           alertActive: true,
+          // Give the new rep their own full reminder and escalation clock.
+          // notifiedAt is kept so the provider notice still counts from the
+          // original request.
+          assignedAt: new Date(),
+          alertPhase: 0,
+          alertStoppedAt: null,
+          alertStopReason: null,
+          coverageStatus: "NOTIFIED",
+          deliveredAt: null,
+          deliveryStatus: "SENT",
           teamId: params.targetTeamId ?? request.teamId,
           ...resetAfterForward,
         },

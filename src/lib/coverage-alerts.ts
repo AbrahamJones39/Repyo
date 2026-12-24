@@ -71,6 +71,7 @@ type AlertRequest = {
   escalatedAt: Date | null;
   acknowledgedAt: Date | null;
   notifiedAt: Date | null;
+  assignedAt: Date | null;
   alertActive: boolean;
   alertPhase: number;
   routingExpandedAt: Date | null;
@@ -83,6 +84,19 @@ export function currentAssigneeId(request: {
   assignedAdminId: string | null;
 }): string | null {
   return request.assignedRepId ?? request.assignedAdminId;
+}
+
+/**
+ * When the current assignee's reminder and escalation clock started: the latest
+ * of the alert, an escalation, or an assignment (including a forward).
+ */
+function assigneeClockStart(
+  request: Pick<AlertRequest, "notifiedAt" | "escalatedAt" | "assignedAt">
+): Date {
+  const times = [request.notifiedAt, request.escalatedAt, request.assignedAt].flatMap(
+    (date) => date?.getTime() ?? []
+  );
+  return times.length > 0 ? new Date(Math.max(...times)) : new Date();
 }
 
 async function companyTiming(companyId: string): Promise<AlertTiming> {
@@ -804,8 +818,7 @@ export async function processCoverageAlerts(limit = 40): Promise<number> {
     }
     if (!request.notifiedAt) continue;
 
-    const cycleStart = request.escalatedAt ?? request.notifiedAt;
-    const elapsed = now.getTime() - cycleStart.getTime();
+    const elapsed = now.getTime() - assigneeClockStart(request).getTime();
     const sinceFirstAlert = now.getTime() - request.notifiedAt.getTime();
     const timing = await companyTiming(request.companyId);
     const alertRequest: AlertRequest = request;
@@ -846,7 +859,7 @@ async function sendReminder(request: AlertRequest, phase: 1 | 2, timing: AlertTi
     select: { role: true },
   });
   const nextMinutes = phase === 1 ? timing.secondReminderMin : timing.escalateMin;
-  const base = request.notifiedAt ?? new Date();
+  const base = assigneeClockStart(request);
 
   const claimed = await db.serviceRequest.updateMany({
     where: {
