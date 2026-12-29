@@ -187,6 +187,7 @@ async function buildAuthorizationCheck(
     id: string;
     companyId: string;
     product: string | null;
+    procedureType: string | null;
     facilityLat: number | null;
     facilityLng: number | null;
     facilityZipCode: string | null;
@@ -217,6 +218,7 @@ async function buildAuthorizationCheck(
     facilityLng: request.facilityLng,
     facilityZip: request.facilityZipCode,
     product: request.product,
+    procedureType: request.procedureType,
     scheduledAt: request.scheduledAt,
   };
 
@@ -350,6 +352,7 @@ export async function getForwardTargets(
     facilityLng: request.facilityLng,
     facilityZip: request.facilityZipCode,
     product: request.product,
+    procedureType: request.procedureType,
     scheduledAt: request.scheduledAt,
   };
   const eligible = await findEligibleReps(criteria);

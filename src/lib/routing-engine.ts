@@ -18,7 +18,7 @@ import {
   isRepLocationSharingActive,
 } from "./rep-availability";
 import { facilityTimeZone } from "./facility-timezone";
-import { distanceMiles, estimateEtaMinutes } from "./utils";
+import { distanceMiles, estimateEtaMinutes, PROCEDURE_TYPES } from "./utils";
 import { logRoutingEvent } from "./security/audit";
 import { applyTeamDefaultsOnAssignment } from "./teams/calendar-visibility";
 
@@ -31,6 +31,7 @@ export interface RoutingCriteria {
   facilityState?: string | null;
   facilityZip?: string | null;
   product?: string | null;
+  procedureType?: string | null;
   preferredRepId?: string | null;
   scheduledAt?: Date | null;
 }
@@ -60,6 +61,19 @@ function repHasProduct(rep: RepWithProfile, product?: string | null): boolean {
   if (!product) return true;
   const products = rep.repProfile?.products ?? [];
   return products.length === 0 || products.includes(product);
+}
+
+/**
+ * Reps list the procedures they support alongside their products. Appointments
+ * store free text as the procedure, so only filter on known types.
+ */
+function repDoesProcedure(rep: RepWithProfile, procedure?: string | null): boolean {
+  if (!procedure || procedure === "Other") return true;
+  if (!(PROCEDURE_TYPES as readonly string[]).includes(procedure)) return true;
+  const products = rep.repProfile?.products ?? [];
+  if (products.length === 0) return true;
+  if (procedure === "CRT") return products.some((p) => p.startsWith("CRT"));
+  return products.includes(procedure);
 }
 
 /** Rep hours are entered as local time, so read them in the facility's time zone. */
@@ -155,6 +169,7 @@ export async function findEligibleReps(
     if (!rep.repProfile) continue;
     if (!coversTargetSite(sitesByRep.get(rep.id) ?? [], target)) continue;
     if (!repHasProduct(rep, product)) continue;
+    if (!repDoesProcedure(rep, criteria.procedureType)) continue;
 
     const { scheduleRules, availabilityBlocks, status } = rep.repProfile;
     if (

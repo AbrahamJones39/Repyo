@@ -296,6 +296,7 @@ export async function POST(request: Request) {
       facilityState: resolvedSite?.state ?? null,
       facilityZip: zipCode,
       product: data.product ?? deviceName,
+      procedureType: data.procedureType ?? null,
       scheduledAt,
     };
 
@@ -314,7 +315,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Selected rep is not available at the scheduled date and time",
+              "The selected rep isn't available for this procedure, product and time. Choose another rep.",
           },
           { status: 400 }
         );

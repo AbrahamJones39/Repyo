@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { isExpoPushToken } from "@/lib/push-notifications";
+import { isExpoPushToken, sendWaitingRequestsPush } from "@/lib/push-notifications";
 
 const tokenSchema = z.string().refine(isExpoPushToken);
 const registerSchema = z.object({
@@ -27,12 +27,20 @@ export async function POST(request: Request) {
   }
 
   const { token, platform } = parsed.data;
+  const existing = await db.pushDevice.findUnique({ where: { token }, select: { userId: true } });
   // A phone belongs to whoever signed in on it last.
   await db.pushDevice.upsert({
     where: { token },
     create: { token, platform, userId },
     update: { platform, userId },
   });
+
+  // Signing out removes the phone, so this is a fresh sign-in, not an app launch.
+  if (existing?.userId !== userId) {
+    await sendWaitingRequestsPush(userId, token).catch((error) =>
+      console.error("Waiting request push failed:", error)
+    );
+  }
   return NextResponse.json({ success: true });
 }
 

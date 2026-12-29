@@ -12,6 +12,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("companyId");
   const product = searchParams.get("product") || undefined;
+  const procedureType = searchParams.get("procedureType") || undefined;
   const facilityLat = searchParams.get("facilityLat");
   const facilityLng = searchParams.get("facilityLng");
   const facilityState = searchParams.get("facilityState") || undefined;
@@ -49,6 +50,7 @@ export async function GET(request: Request) {
       facilityName: "",
       healthcareSiteId: healthcareSiteId ?? null,
       product: product || null,
+      procedureType: procedureType || null,
       facilityLat: siteLat,
       facilityLng: siteLng,
       facilityState: siteState,

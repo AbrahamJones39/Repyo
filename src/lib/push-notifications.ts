@@ -48,11 +48,14 @@ export async function sendPushToUser(params: {
   requestId: string;
   title: string;
   body: string;
+  /** Only this phone, instead of every phone the rep is signed in on. */
+  token?: string;
 }): Promise<void> {
   try {
     const devices = await db.pushDevice.findMany({
       where: {
         userId: params.userId,
+        ...(params.token ? { token: params.token } : {}),
         user: {
           role: "REP",
           disabledAt: null,
@@ -97,6 +100,33 @@ export async function sendPushToUser(params: {
   } catch (error) {
     console.error("Push send failed:", error instanceof Error ? error.message : "unknown error");
   }
+}
+
+/**
+ * Alerts sent while a rep was signed out never reached this phone, so remind
+ * them about requests still waiting. One alert, however many are waiting.
+ */
+export async function sendWaitingRequestsPush(userId: string, token: string): Promise<void> {
+  const waiting = await db.serviceRequest.findMany({
+    where: {
+      assignedRepId: userId,
+      status: "REQUESTING",
+      acknowledgedAt: null,
+      accessEnabled: true,
+      scheduledAt: { gt: new Date() },
+    },
+    orderBy: { scheduledAt: "asc" },
+    select: { id: true },
+  });
+  if (waiting.length === 0) return;
+
+  await sendPushToUser({
+    userId,
+    token,
+    requestId: waiting[0].id,
+    title: waiting.length === 1 ? "Request waiting for you" : `${waiting.length} requests waiting for you`,
+    body: "Sent while you were signed out. Open GoRepYo to respond.",
+  });
 }
 
 /**

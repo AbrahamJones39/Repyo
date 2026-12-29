@@ -121,6 +121,11 @@ export function ProviderFavoritesPage({ userName }: { userName: string }) {
         <RequestRepModal
           companies={companies}
           preferredRepId={preferredRepId}
+          defaultCompanyId={
+            companies.find(
+              (c) => c.name === favorites.find((rep) => rep.id === preferredRepId)?.company?.name
+            )?.id
+          }
           onClose={() => setShowModal(false)}
           onSuccess={() => { setShowModal(false); load(); }}
         />
