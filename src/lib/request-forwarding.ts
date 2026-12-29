@@ -718,6 +718,26 @@ export async function declineRequest(params: {
         },
       });
     }
+
+    // Tell the provider, and anyone following the request, that it needs a new rep.
+    const shares = await tx.requestShare.findMany({
+      where: { requestId: params.requestId, revokedAt: null, requestAccess: true },
+      select: { userId: true },
+    });
+    const followerIds = new Set(shares.map((share) => share.userId));
+    if (request.providerId) followerIds.add(request.providerId);
+    followerIds.delete(params.repId);
+    await tx.notification.createMany({
+      data: [...followerIds].map((userId) => ({
+        userId,
+        requestId: params.requestId,
+        ...(userId === request.providerId
+          ? GENERIC_NOTIFICATION.declined
+          : GENERIC_NOTIFICATION.statusUpdate),
+        type: "REQUEST_DECLINED",
+        data: { requestId: params.requestId, status: "DECLINED" },
+      })),
+    });
   });
 
   await logRoutingEvent({
@@ -730,6 +750,12 @@ export async function declineRequest(params: {
   });
 
   realtimeBus.emit("request:updated", { requestId: params.requestId });
+  if (request.providerId) {
+    realtimeBus.emit(`user:${request.providerId}`, {
+      type: "REQUEST_STATUS",
+      requestId: params.requestId,
+    });
+  }
 
   return { ok: true };
 }
