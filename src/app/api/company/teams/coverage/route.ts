@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const month = searchParams.get("month");
   const [yearStr, monthStr] = (month ?? "").split("-");
   const year = Number(yearStr) || new Date().getFullYear();
-  const monthIndex = Number(monthStr) - 1 || new Date().getMonth();
+  const monthIndex = (Number(monthStr) || new Date().getMonth() + 1) - 1;
   const rangeStart = new Date(year, monthIndex, 1);
   const rangeEnd = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
 

@@ -55,6 +55,7 @@ export async function searchHealthcareSites(params: {
 }) {
   const limit = Math.min(params.limit ?? 20, 50);
   const q = params.q?.trim();
+  const zipPrefix = q?.replace(/\D/g, "").slice(0, 5);
 
   let siteIds: string[] | undefined;
   if (params.organizationId) {
@@ -80,7 +81,8 @@ export async function searchHealthcareSites(params: {
             { name: { contains: q, mode: "insensitive" } },
             { city: { contains: q, mode: "insensitive" } },
             { address: { contains: q, mode: "insensitive" } },
-            { zipCode: { startsWith: q.replace(/\D/g, "").slice(0, 5) } },
+            // An empty prefix would match every facility.
+            ...(zipPrefix ? [{ zipCode: { startsWith: zipPrefix } }] : []),
           ],
         }
       : {}),
