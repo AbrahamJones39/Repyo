@@ -669,12 +669,6 @@ export function RequestRepModal({
 
         <form ref={formRef} noValidate onSubmit={handleSubmit} onChange={captureReviewFields} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 px-4 py-5 sm:px-7 sm:py-6">
-            {error && (
-              <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                {error}
-              </div>
-            )}
-
             <section data-wizard-step="1" hidden={currentStep !== 1} className="space-y-5">
               <div className="flex items-start gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-600 text-sm font-bold text-white">1</span>
@@ -785,6 +779,12 @@ export function RequestRepModal({
               <div className="flex items-start gap-2 rounded-lg bg-slate-100 px-4 py-3 text-xs text-slate-600"><ShieldCheck className="h-4 w-4 shrink-0 text-slate-500" /><p>Patient details are protected separately from request assignment and are only made available to authorized users.</p></div>
             </section>
           </div>
+
+          {error && (
+            <div role="alert" className="shrink-0 border-t border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:px-7">
+              {error}
+            </div>
+          )}
 
           <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-7">
             <div className="text-xs text-slate-500">Step {currentStep} of {stepLabels.length}</div>

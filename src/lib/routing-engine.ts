@@ -17,6 +17,7 @@ import {
   isRepAvailableAtTime,
   isRepLocationSharingActive,
 } from "./rep-availability";
+import { facilityTimeZone } from "./facility-timezone";
 import { distanceMiles, estimateEtaMinutes } from "./utils";
 import { logRoutingEvent } from "./security/audit";
 import { applyTeamDefaultsOnAssignment } from "./teams/calendar-visibility";
@@ -61,6 +62,37 @@ function repHasProduct(rep: RepWithProfile, product?: string | null): boolean {
   return products.length === 0 || products.includes(product);
 }
 
+/** Rep hours are entered as local time, so read them in the facility's time zone. */
+async function resolveTimeZone(criteria: RoutingCriteria): Promise<string> {
+  let lat = criteria.facilityLat;
+  let lng = criteria.facilityLng;
+  let state = criteria.facilityState;
+  if ((lat == null || lng == null) && !state && criteria.healthcareSiteId) {
+    const site = await db.healthcareSite.findUnique({
+      where: { id: criteria.healthcareSiteId },
+      select: { lat: true, lng: true, state: true },
+    });
+    lat = site?.lat;
+    lng = site?.lng;
+    state = site?.state;
+  }
+  return facilityTimeZone({ lat, lng, state });
+}
+
+/**
+ * Requests without a chosen product store the looked-up device's full name
+ * instead. That never matches a rep's product list, so only filter on products
+ * the company actually sells.
+ */
+async function catalogProduct(criteria: RoutingCriteria): Promise<string | null> {
+  if (!criteria.product) return null;
+  const company = await db.company.findUnique({
+    where: { id: criteria.companyId },
+    select: { products: true },
+  });
+  return company?.products.includes(criteria.product) ? criteria.product : null;
+}
+
 export async function findEligibleReps(
   criteria: RoutingCriteria
 ): Promise<EligibleRep[]> {
@@ -91,7 +123,11 @@ export async function findEligibleReps(
     },
   });
 
-  const companyCoverage = await listCompanyCoveredSites(criteria.companyId);
+  const [companyCoverage, timeZone, product] = await Promise.all([
+    listCompanyCoveredSites(criteria.companyId),
+    resolveTimeZone(criteria),
+    catalogProduct(criteria),
+  ]);
   const target = pickCoverageTargetSite(
     criteria.healthcareSiteId ||
       criteria.facilityLat != null ||
@@ -118,7 +154,7 @@ export async function findEligibleReps(
   for (const rep of reps) {
     if (!rep.repProfile) continue;
     if (!coversTargetSite(sitesByRep.get(rep.id) ?? [], target)) continue;
-    if (!repHasProduct(rep, criteria.product)) continue;
+    if (!repHasProduct(rep, product)) continue;
 
     const { scheduleRules, availabilityBlocks, status } = rep.repProfile;
     if (
@@ -126,7 +162,8 @@ export async function findEligibleReps(
         scheduledAt,
         scheduleRules,
         availabilityBlocks,
-        status
+        status,
+        timeZone
       )
     ) {
       continue;
@@ -136,7 +173,8 @@ export async function findEligibleReps(
       scheduledAt,
       scheduleRules,
       availabilityBlocks,
-      status
+      status,
+      timeZone
     );
 
     const { lat, lng } = rep.repProfile;
@@ -221,12 +259,15 @@ export async function assignRepToRequest(
     return { assigned: false, error: "Rep not found" };
   }
 
+  const timeZone = await resolveTimeZone(criteria);
+
   if (
     !isRepAvailableAtTime(
       scheduledAt,
       rep.repProfile.scheduleRules,
       rep.repProfile.availabilityBlocks,
-      rep.repProfile.status
+      rep.repProfile.status,
+      timeZone
     )
   ) {
     return { assigned: false, error: "Rep is not available at the scheduled time" };
@@ -236,7 +277,8 @@ export async function assignRepToRequest(
     scheduledAt,
     rep.repProfile.scheduleRules,
     rep.repProfile.availabilityBlocks,
-    rep.repProfile.status
+    rep.repProfile.status,
+    timeZone
   );
 
   let etaMinutes: number | null = null;

@@ -445,6 +445,7 @@ async function handleAssignRep(
     {
       companyId: existing.companyId,
       facilityName: existing.facilityName,
+      healthcareSiteId: existing.healthcareSiteId,
       facilityLat: existing.facilityLat,
       facilityLng: existing.facilityLng,
       facilityZip: existing.facilityZipCode,
